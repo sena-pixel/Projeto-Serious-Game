@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PROTOCOLO BUNKER: ENIGMA — TESTE DOIS</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="top-bar">
+    <div class="hud-group">
+      <div class="hud-badge">DIA <span id="hud-day">01/30</span></div>
+      <div class="hud-badge">RELÓGIO <span id="hud-clock">15:00</span></div>
+      <div class="hud-badge">SANIDADE <span id="hud-sanity">100%</span></div>
+      <div class="hud-badge" id="badge-scenario">FREQUÊNCIA <span id="hud-scenario">---</span></div>
+      <div class="hud-badge">IDENTIDADE <span id="hud-identity">???</span></div>
+    </div>
+    <div class="hud-group">
+      <button id="btn-camera">🔍 Câmera: Geral (C)</button>
+      <button id="btn-diary">📜 Diário (J)</button>
+      <button id="btn-codex" class="hidden">📖 Códice (L)</button>
+      <button id="btn-videos-hud" title="Vincular ou testar vídeos e narrações finais">🎬 Vídeos &amp; Narrações</button>
+      <button id="btn-audio">🔊 Som: ON</button>
+    </div>
+  </div>
+
+  <div id="game-wrapper">
+    <canvas id="gameCanvas" width="480" height="270"></canvas>
+
+    <!-- Indicador HTML de Interação -->
+    <div id="interact-banner" class="hidden">
+      Pressione <kbd>E</kbd> para interagir com <strong id="interact-target-name">Objeto</strong>
+    </div>
+
+    <!-- Pensamento Intrusivo / Dúvida Interna -->
+    <div id="doubt-box" class="hidden">
+      <div class="doubt-header">
+        <span id="doubt-speaker">💭 DÚVIDA INTERNA — OPERADOR</span>
+        <span class="doubt-dismiss">[E] Dispensar</span>
+      </div>
+      <div id="doubt-text">...</div>
+    </div>
+
+    <!-- Tela de Título -->
+    <div id="title-screen" class="overlay-screen">
+      <div class="title-logo">PROTOCOLO BUNKER: ENIGMA</div>
+      <div class="title-sub">
+        Você desperta sem memória nas profundezas de um laboratório subterrâneo.
+        Decifre os <strong>versos poéticos</strong> do seu diário com auxílio de <strong>O Códice do Vigia</strong>, descubra sua identidade, sintonize o Receptor de Ondas Curtas e alinhe os 3 rotores da Máquina de Enigma antes que o 30º dia termine.
+      </div>
+      <div class="title-actions">
+        <button id="btn-play" class="primary btn-lg">▶ JOGAR</button>
+        <button id="btn-skip-title" class="btn-md">Entrar Direto no Bunker</button>
+        <button id="btn-open-video-setup" class="btn-md">🎬 Vídeos &amp; Narrações</button>
+      </div>
+    </div>
+
+    <!-- Player Cinemático 16:9 (Abertura) -->
+    <div id="cinematic-overlay" class="hidden">
+      <div id="cinematic-stage">
+        <video id="cinematic-video" playsinline muted></video>
+        <canvas id="cinematic-fallback-canvas" width="480" height="270"></canvas>
+        <div id="cinematic-subtitles">...</div>
+      </div>
+      <div id="cinematic-bar">
+        <span id="cinematic-time">00:00 / 00:42</span>
+        <div id="cinematic-progress-wrap">
+          <div id="cinematic-progress-fill"></div>
+        </div>
+        <button id="btn-skip-cinematic">Pular Cinemática (ESC)</button>
+      </div>
+    </div>
+
+    <!-- Player Cinemático 16:9 (Finais: Bom & Ruim) -->
+    <div id="ending-cinematic-overlay" class="hidden">
+      <div id="ending-cinematic-stage">
+        <video id="ending-video" playsinline></video>
+        <canvas id="ending-fallback-canvas" width="480" height="270"></canvas>
+        <div id="ending-subtitles">...</div>
+      </div>
+      <div id="ending-cinematic-bar">
+        <span id="ending-cinematic-label">FINAL DO PROTOCOLO</span>
+        <div id="ending-progress-wrap">
+          <div id="ending-progress-fill"></div>
+        </div>
+        <button id="btn-skip-ending">Ler Cartinha Final (ESC)</button>
+      </div>
+    </div>
+
+    <!-- Tela Final com Cartinha Narrada & Dossiê -->
+    <div id="end-screen" class="overlay-screen end-screen-scroll hidden">
+      <div id="end-badge" class="end-badge">PROTOCOLO ENCERRADO</div>
+      <div id="end-title" class="title-logo" style="font-size:24px; margin-bottom:8px;">ESCOTILHA DESTRANCADA</div>
+
+      <!-- Cartinha Selada de Final Bom / Final Ruim -->
+      <div id="ending-letter-card" class="ending-letter-card">
+        <div class="letter-header">
+          <span id="letter-seal" class="letter-seal">✉️ COMUNICADO CONFIDENCIAL</span>
+          <div class="letter-audio-controls">
+            <button id="btn-narrate-letter" class="primary" onclick="narrateCurrentEndingLetter()">🔊 Ouvir Narração da Carta</button>
+            <button id="btn-stop-letter" onclick="stopAllNarration()">⏹ Parar</button>
+          </div>
+        </div>
+        <div id="letter-body" class="letter-body"></div>
+        <div id="letter-signature" class="letter-signature"></div>
+      </div>
+
+      <div id="end-dossier" class="end-dossier"></div>
+
+      <div class="title-actions">
+        <button id="btn-replay-ending" class="btn-md">▶ Rever Cena Final</button>
+        <button onclick="location.reload()" class="primary btn-lg">Jogar Novo Ciclo</button>
+      </div>
+    </div>
+
+    <!-- Caixa de Diálogo -->
+    <div id="dialogue-box" class="hidden">
+      <div class="dialogue-body">
+        <span id="dialogue-speaker">OPERADOR</span>
+        <div id="dialogue-text">...</div>
+      </div>
+      <button id="btn-dialogue-close" class="primary">OK (E)</button>
+    </div>
+
+    <!-- Modal: Configurar / Testar Vídeos e Narrações Finais -->
+    <div id="modal-videos" class="modal hidden">
+      <div class="modal-body-wrap">
+        <div class="modal-header">
+          <h2>🎬 VÍDEOS &amp; NARRAÇÕES DAS CARTINHAS FINAIS</h2>
+          <button onclick="closeAllModals()">Fechar (ESC)</button>
+        </div>
+        <div class="parchment-box">
+          <p>O jogo carrega automaticamente <code>./assets/final_bom.mp4</code> e <code>./assets/derrota_30_dias.mp4</code>, além de narrar as <strong>cartinhas finais</strong> em português. Se quiser vincular arquivos locais de vídeo ou áudio <code>.mp3</code> manualmente, use os seletores abaixo:</p>
+          <div class="video-bind-grid">
+            <div class="video-bind-card">
+              <strong>1. Final Bom (Vídeo + Narração da Cartinha)</strong>
+              <div id="status-good-video" class="video-status">Verificando ./assets/final_bom.mp4...</div>
+              <div class="video-card-actions">
+                <label class="file-btn">
+                  Vídeo .mp4
+                  <input type="file" id="input-good-video" accept="video/mp4,video/*" hidden />
+                </label>
+                <label class="file-btn">
+                  Áudio .mp3 (Opcional)
+                  <input type="file" id="input-good-audio" accept="audio/*" hidden />
+                </label>
+                <button class="primary" onclick="previewEnding('good')">▶ Testar Final Bom</button>
+              </div>
+            </div>
+            <div class="video-bind-card">
+              <strong>2. Final Ruim / Dia 30 (Vídeo + Narração da Cartinha)</strong>
+              <div id="status-defeat-video" class="video-status">Verificando ./assets/derrota_30_dias.mp4...</div>
+              <div class="video-card-actions">
+                <label class="file-btn">
+                  Vídeo .mp4
+                  <input type="file" id="input-defeat-video" accept="video/mp4,video/*" hidden />
+                </label>
+                <label class="file-btn">
+                  Áudio .mp3 (Opcional)
+                  <input type="file" id="input-defeat-audio" accept="audio/*" hidden />
+                </label>
+                <button onclick="previewEnding('defeat')">💀 Testar Final Ruim</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Diário & Poemas Enigmáticos -->
+    <div id="modal-diary" class="modal hidden">
+      <div class="modal-body-wrap">
+        <div class="modal-header">
+          <h2 id="diary-modal-title">📜 DIÁRIO DO OPERADOR</h2>
+          <button onclick="closeAllModals()">Fechar (ESC)</button>
+        </div>
+        <div class="tab-bar">
+          <button class="tab-btn active" onclick="switchDiaryTab('notes', this)">Anotações Coletadas</button>
+          <button class="tab-btn" onclick="switchDiaryTab('poems', this)">📜 Versos do Bunker (Poemas)</button>
+          <button class="tab-btn" onclick="switchDiaryTab('lore', this)">Registros &amp; Dúvidas</button>
+        </div>
+        <div id="diary-content" class="parchment-box"></div>
+      </div>
+      <div class="modal-footer-split">
+        <span class="muted-note" id="diary-codex-status">Procure "O Códice do Vigia" nos corredores para decifrar os versos.</span>
+        <div style="display:flex; gap:8px;">
+          <button id="btn-open-codex-from-diary" class="hidden" onclick="openCodexModal()">📖 Comparar Lado a Lado (L)</button>
+          <button id="btn-unlock-poem" class="primary hidden" onclick="advancePoemStanza()">Revelar Próxima Estrofe</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Leitor Lado a Lado (Poemas vs. O Códice do Vigia) -->
+    <div id="modal-codex" class="modal hidden">
+      <div class="modal-body-wrap">
+        <div class="modal-header">
+          <h2>📖 O CÓDICE DO VIGIA — DECIFRAÇÃO LADO A LADO</h2>
+          <button onclick="closeAllModals()">Fechar (ESC)</button>
+        </div>
+        <div class="split-reader">
+          <div class="split-pane">
+            <div class="split-pane-title">📜 VERSOS DO DIÁRIO &amp; PISTAS ATIVAS</div>
+            <div id="codex-left-pane" class="parchment-box"></div>
+          </div>
+          <div class="split-pane">
+            <div class="split-pane-title">📖 PÁGINAS DE O CÓDICE DO VIGIA</div>
+            <div class="tab-bar" style="margin-bottom:8px;">
+              <button class="tab-btn active" onclick="switchCodexPage('metaphors', this)">1. Glossário dos Versos</button>
+              <button class="tab-btn" onclick="switchCodexPage('morse_caesar', this)">2. Sinais &amp; Roda</button>
+              <button class="tab-btn" onclick="switchCodexPage('weights', this)">3. Pesos &amp; Matrículas</button>
+            </div>
+            <div id="codex-right-pane" class="parchment-box"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal: Biblioteca de Criptografia -->
+    <div id="modal-library" class="modal hidden">
+      <div class="modal-body-wrap">
+        <div class="modal-header">
+          <h2>📚 BIBLIOTECA &amp; ARQUIVO DE CRIPTOGRAFIA</h2>
+          <button onclick="closeAllModals()">Fechar (ESC)</button>
+        </div>
+        <div class="tab-bar">
+          <button class="tab-btn active" onclick="switchLibraryTab('scrap', this)">1. Anotações Rasgadas</button>
+          <button class="tab-btn" onclick="switchLibraryTab('morse', this)">2. Arquivo do Telégrafo</button>
+          <button class="tab-btn" onclick="switchLibraryTab('caesar', this)">3. Nota do Pêndulo</button>
+          <button class="tab-btn" onclick="switchLibraryTab('rotors', this)">4. Esquema dos Rotores</button>
+          <button class="tab-btn" onclick="switchLibraryTab('alpha', this)">5. Código A=01..Z=26</button>
+        </div>
+        <div id="library-content" class="parchment-box"></div>
+      </div>
+    </div>
+
+    <!-- Modal: Receptor de Ondas Curtas -->
+    <div id="modal-radio" class="modal hidden">
+      <div class="modal-body-wrap">
+        <div class="modal-header">
+          <h2>📻 RECEPTOR DE ONDAS CURTAS</h2>
+          <button onclick="closeAllModals()">Fechar (ESC)</button>
+        </div>
+        <div id="radio-content" class="parchment-box"></div>
+      </div>
+      <div class="modal-footer-end">
+        <button class="primary btn-md" onclick="playScenarioMorse()">🔊 Transmitir Bipes Novamente</button>
+      </div>
+    </div>
+
+    <!-- Modal: Máquina de Enigma (Porta Blindada) -->
+    <div id="modal-enigma" class="modal hidden">
+      <div class="modal-body-wrap">
+        <div class="modal-header">
+          <h2>⚙️ MÁQUINA DE ENIGMA — PAINEL DE 3 ROTORES</h2>
+          <button onclick="closeAllModals()">Fechar (ESC)</button>
+        </div>
+        <p class="enigma-subtitle">
+          Alinhe os 3 cilindros numéricos de acordo com a decifração da frequência atual para liberar a tranca eletromagnética da Porta Blindada.
+        </p>
+        <div class="rotors-container">
+          <div class="rotor-unit">
+            <div class="rotor-label">ROTOR I</div>
+            <button class="rotor-btn" onclick="stepRotor(0, 1)">▲</button>
+            <div id="rotor-0" class="rotor-digit">0</div>
+            <button class="rotor-btn" onclick="stepRotor(0, -1)">▼</button>
+          </div>
+          <div class="rotor-unit">
+            <div class="rotor-label">ROTOR II</div>
+            <button class="rotor-btn" onclick="stepRotor(1, 1)">▲</button>
+            <div id="rotor-1" class="rotor-digit">0</div>
+            <button class="rotor-btn" onclick="stepRotor(1, -1)">▼</button>
+          </div>
+          <div class="rotor-unit">
+            <div class="rotor-label">ROTOR III</div>
+            <button class="rotor-btn" onclick="stepRotor(2, 1)">▲</button>
+            <div id="rotor-2" class="rotor-digit">0</div>
+            <button class="rotor-btn" onclick="stepRotor(2, -1)">▼</button>
+          </div>
+        </div>
+        <div id="enigma-feedback" class="enigma-feedback"></div>
+      </div>
+      <div class="modal-footer-center">
+        <button class="primary btn-lg" onclick="verifyEnigmaCode()">ACIONAR ALAVANCA DE DESTRAVAMENTO</button>
+      </div>
+    </div>
+
+    <!-- Modal: Ficha Médica & Crachá Queimado -->
+    <div id="modal-meddesk" class="modal hidden">
+      <div class="modal-body-wrap">
+        <div class="modal-header">
+          <h2>🩺 FICHA MÉDICA &amp; CRACHÁ CARBONIZADO</h2>
+          <button onclick="closeAllModals()">Fechar (ESC)</button>
+        </div>
+        <div id="meddesk-content" class="parchment-box"></div>
+      </div>
+    </div>
+
+    <!-- Modal: Cofre de Identidade -->
+    <div id="modal-identity" class="modal hidden">
+      <div class="modal-body-wrap">
+        <div class="modal-header">
+          <h2>🔐 COFRE DE IDENTIDADE — ARQUIVO PESSOAL</h2>
+          <button onclick="closeAllModals()">Fechar (ESC)</button>
+        </div>
+        <p class="enigma-subtitle">
+          Insira as <strong>5 letras</strong> do nome do pesquisador-chefe (use as setas ou digite no teclado) para desbloquear sua memória e seu registro confidencial.
+        </p>
+        <div class="rotors-container rotors-compact">
+          <div class="rotor-unit letter-unit" onclick="selectLetterSlot(0)">
+            <div class="rotor-label">LETRA 1</div>
+            <button class="rotor-btn" onclick="event.stopPropagation(); stepLetter(0, 1)">▲</button>
+            <div id="letter-0" class="rotor-digit letter-digit active-slot">A</div>
+            <button class="rotor-btn" onclick="event.stopPropagation(); stepLetter(0, -1)">▼</button>
+          </div>
+          <div class="rotor-unit letter-unit" onclick="selectLetterSlot(1)">
+            <div class="rotor-label">LETRA 2</div>
+            <button class="rotor-btn" onclick="event.stopPropagation(); stepLetter(1, 1)">▲</button>
+            <div id="letter-1" class="rotor-digit letter-digit">A</div>
+            <button class="rotor-btn" onclick="event.stopPropagation(); stepLetter(1, -1)">▼</button>
+          </div>
+          <div class="rotor-unit letter-unit" onclick="selectLetterSlot(2)">
+            <div class="rotor-label">LETRA 3</div>
+            <button class="rotor-btn" onclick="event.stopPropagation(); stepLetter(2, 1)">▲</button>
+            <div id="letter-2" class="rotor-digit letter-digit">A</div>
+            <button class="rotor-btn" onclick="event.stopPropagation(); stepLetter(2, -1)">▼</button>
+          </div>
+          <div class="rotor-unit letter-unit" onclick="selectLetterSlot(3)">
+            <div class="rotor-label">LETRA 4</div>
+            <button class="rotor-btn" onclick="event.stopPropagation(); stepLetter(3, 1)">▲</button>
+            <div id="letter-3" class="rotor-digit letter-digit">A</div>
+            <button class="rotor-btn" onclick="event.stopPropagation(); stepLetter(3, -1)">▼</button>
+          </div>
+          <div class="rotor-unit letter-unit" onclick="selectLetterSlot(4)">
+            <div class="rotor-label">LETRA 5</div>
+            <button class="rotor-btn" onclick="event.stopPropagation(); stepLetter(4, 1)">▲</button>
+            <div id="letter-4" class="rotor-digit letter-digit">A</div>
+            <button class="rotor-btn" onclick="event.stopPropagation(); stepLetter(4, -1)">▼</button>
+          </div>
+        </div>
+        <div id="identity-feedback" class="enigma-feedback"></div>
+      </div>
+      <div class="modal-footer-center">
+        <button class="primary btn-lg" onclick="verifyIdentityName()">DESBLOQUEAR REGISTRO PESSOAL</button>
+      </div>
+    </div>
+
+    <!-- Modal: Cama (Dormir) -->
+    <div id="modal-bed" class="modal hidden">
+      <div class="modal-body-wrap">
+        <div class="modal-header">
+          <h2>🛏️ CAMA DE FERRO DO DORMITÓRIO</h2>
+          <button onclick="closeAllModals()">Fechar (ESC)</button>
+        </div>
+        <div class="parchment-box">
+          <p>O colchão fino cheira a umidade e ferro velho, mas descansar aqui acalma os tremores e afasta as alucinações visuais.</p>
+          <p><strong>Efeitos ao dormir:</strong></p>
+          <ul>
+            <li>Restaura a <strong>Sanidade para 100%</strong> e avança para o <strong>próximo dia</strong>.</li>
+            <li><span style="color:var(--amber-soft);"><strong>Alerta de Ciclo:</strong></span> Toda vez que você dorme, o sistema do bunker <strong>altera a frequência e os versos do enigma</strong>, reiniciando os rotores da Máquina de Enigma.</li>
+            <li>Sua identidade descoberta, <em>O Códice do Vigia</em> e as estrofes reveladas permanecem salvos.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="modal-footer-end">
+        <button class="btn-md" onclick="closeAllModals()">Permanecer Acordado</button>
+        <button class="primary btn-md" onclick="sleepInBed()">Dormir até o Próximo Ciclo</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="controls-footer">
+    <span><strong>WASD / Setas:</strong> Mover</span>
+    <span><strong>E / Espaço:</strong> Interagir</span>
+    <span><strong>J:</strong> Diário &amp; Poemas</span>
+    <span><strong>L:</strong> Códice Lado a Lado</span>
+    <span><strong>C:</strong> Câmera</span>
+    <span><strong>ESC:</strong> Fechar / Pular</span>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
